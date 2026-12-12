@@ -317,8 +317,12 @@ cone(.34,1.3,.98,8,.2,[47,143,104]);
 cone(.86,1.78,.76,7,.7,[55,160,117]);
 cone(1.36,2.22,.52,6,.1,[70,178,128]);
 // зірка
-{const c=[0,2.36,0],s=.16,v=[[0,s*1.4,0],[0,-s*1.1,0],[s,0,0],[-s,0,0],[0,0,s],[0,0,-s]].map(p=>[p[0]+c[0],p[1]+c[1],p[2]+c[2]]);
- add([[v[0],v[2],v[4]],[v[0],v[4],v[3]],[v[0],v[3],v[5]],[v[0],v[5],v[2]],[v[1],v[4],v[2]],[v[1],v[3],v[4]],[v[1],v[5],v[3]],[v[1],v[2],v[5]]],c,[255,122,89],.1)}
+// п'ятикутна об'ємна зірка: контур із 10 точок + вершини спереду й ззаду
+{const R=.22,r=.095,d=.085,c=[0,2.4,0],o=[],tris=[];
+ for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,q=i%2?r:R;o.push([c[0]+q*Math.cos(a),c[1]+q*Math.sin(a),c[2]])}
+ const fr=[c[0],c[1],c[2]+d],bk=[c[0],c[1],c[2]-d];
+ for(let i=0;i<10;i++){const a=o[i],b=o[(i+1)%10];tris.push([fr,a,b],[bk,b,a])}
+ add(tris,c,[255,122,89],.12)}
 
 // гірлянда: вогники по спіралі на кожному ярусі
 const lights=[],LCOL=[[255,122,89],[255,214,140],[255,246,226],[150,220,255]];
@@ -332,8 +336,9 @@ let tnow=0;
 const TILT=.24,ct=Math.cos(TILT),stl=Math.sin(TILT),LIGHT=nrm([-.55,.7,.65]);
 function rot(p,ca,sa){const x=p[0]*ca+p[2]*sa,z=-p[0]*sa+p[2]*ca,y=p[1];return [x,y*ct-z*stl,y*stl+z*ct]}
 function drawTree(){
-  const ca=Math.cos(ang),sa=Math.sin(ang),k=S/2.75,f=7;
-  const proj=p=>{const q=f/(f-p[2]);return [S/2+p[0]*k*q,S*.49-(p[1]-1.12)*k*q]};
+  // масштаб і зсув підібрані так, щоб уся сцена (від тіні на снігу до верхівки зірки ~2.62) вміщалася в квадратне полотно
+  const ca=Math.cos(ang),sa=Math.sin(ang),k=S/3.1,f=7;
+  const proj=p=>{const q=f/(f-p[2]);return [S/2+p[0]*k*q,S*.52-(p[1]-1.2)*k*q]};
   tx.setTransform(dpr,0,0,dpr,0,0);
   tx.clearRect(0,0,S,S);
   // тінь на снігу
