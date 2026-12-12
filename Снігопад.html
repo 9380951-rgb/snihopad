@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Снігопад</title>
+<meta name="claude:search" content="Мобільний прототип живих шпалер для робочого столу: сніг падає поверх робочого столу, а в нижньому куті стоїть low-poly ялинка, яку можна крутити пальцем або мишкою. Панель налаштувань змінює кількість і швидкість снігу, вітер, розмір ялинки та кут екрана. Нічна холодна палітра з теплим кораловим акцентом.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Палітра: глибокий хвойно-бірюзовий фон, крижаний текст, хвоя, кораловий акцент. Шрифт: Manrope. Одна нічна палітра для обох тем. */
+:root{color-scheme:dark;--bg:#12313a;--hill1:#1a4450;--hill2:#235461;--ice:#eaf6f8;--mute:#a9c6cc;--panel:#0b2229;--line:#24434c;--acc:#ff7a59;--pine:#3fae7f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ice);font:16px/1.5 Manrope,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.scene{position:fixed;inset:0;overflow:hidden}
+.moon{position:absolute;top:12%;left:58%;width:92px;height:92px;border-radius:50%;box-shadow:0 0 28px 6px rgba(220,236,240,.22),0 0 90px 30px rgba(220,236,240,.07)}
+.moon svg{display:block;width:100%;height:100%}
+.hills{position:absolute;left:0;right:0;bottom:0;width:100%;height:34vh}
+.icons{position:absolute;top:calc(16px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));display:grid;grid-template-columns:repeat(2,84px);gap:6px}
+.ic{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border:0;border-radius:14px;background:transparent;cursor:pointer;min-height:44px}
+.ic svg{width:34px;height:34px}
+.ic span{font-size:13px;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.ic.sel{background:rgba(234,246,248,.16)}
+.sample{grid-column:1/-1;margin:6px 4px 0;font-size:13px;color:var(--mute);max-width:170px;line-height:1.35}
+.tray{position:absolute;top:calc(14px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));display:flex;gap:8px;z-index:8}
+.tb{width:48px;height:48px;border-radius:50%;border:1px solid rgba(234,246,248,.18);background:rgba(11,34,41,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;cursor:pointer}
+.tb svg{width:22px;height:22px}
+.tb[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#2a0f07}
+</style>
+<div class="scene">
+  <div class="moon" aria-hidden="true">
+    <svg viewBox="0 0 200 200">
+      <defs>
+        <clipPath id="mc"><circle cx="100" cy="100" r="100"/></clipPath>
+        <radialGradient id="mBase" cx="38%" cy="34%" r="75%">
+          <stop offset="0" stop-color="#f4f1ea"/><stop offset=".55" stop-color="#dcd8cf"/><stop offset="1" stop-color="#a9a69f"/>
+        </radialGradient>
+        <radialGradient id="mShade" cx="34%" cy="30%" r="80%">
+          <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#0b1a20" stop-opacity=".55"/>
+        </radialGradient>
+        <radialGradient id="cr"><stop offset=".6" stop-color="#6f6c66" stop-opacity=".55"/><stop offset="1" stop-color="#6f6c66" stop-opacity="0"/></radialGradient>
+        <filter id="tex" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="4" seed="8"/>
+          <feColorMatrix values="0 0 0 0 .42  0 0 0 0 .41  0 0 0 0 .39  0 0 0 -2.2 1.25"/>
+        </filter>
+        <filter id="fine" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="2" seed="3"/>
+          <feColorMatrix values="0 0 0 0 .3  0 0 0 0 .3  0 0 0 0 .3  0 0 0 .5 -.1"/>
+        </filter>
+        <filter id="soft"><feGaussianBlur stdDeviation="2.4"/></filter>
+      </defs>
+      <g clip-path="url(#mc)">
+        <circle cx="100" cy="100" r="100" fill="url(#mBase)"/>
+        <!-- «моря» — темні рівнини -->
+        <g fill="#8d8a83" opacity=".55" filter="url(#soft)">
+          <path d="M52 48c14-10 34-8 42 4s2 26-12 30-30 4-36-8 0-20 6-26z"/>
+          <path d="M98 70c12-6 30-2 36 10s-2 22-16 22-26-4-28-14 0-14 8-18z"/>
+          <path d="M64 104c10-4 24 0 26 10s-6 20-18 20-18-6-18-14 2-12 10-16z"/>
+          <path d="M120 112c8-2 16 4 14 12s-10 12-18 8-6-18 4-20z"/>
+          <path d="M140 52c6-2 12 2 12 8s-6 10-12 8-6-14 0-16z"/>
+        </g>
+        <rect width="200" height="200" filter="url(#tex)" opacity=".5"/>
+        <rect width="200" height="200" filter="url(#fine)" opacity=".35"/>
+        <!-- кратери -->
+        <g>
+          <circle cx="118" cy="150" r="13" fill="url(#cr)"/><circle cx="116" cy="148" r="13" fill="none" stroke="#fbfaf6" stroke-opacity=".5" stroke-width="1.5"/>
+          <circle cx="58" cy="142" r="8" fill="url(#cr)"/><circle cx="57" cy="141" r="8" fill="none" stroke="#fbfaf6" stroke-opacity=".45" stroke-width="1.2"/>
+          <circle cx="150" cy="92" r="6" fill="url(#cr)"/><circle cx="149" cy="91" r="6" fill="none" stroke="#fbfaf6" stroke-opacity=".45" stroke-width="1"/>
+          <circle cx="86" cy="36" r="5" fill="url(#cr)"/><circle cx="85" cy="35" r="5" fill="none" stroke="#fbfaf6" stroke-opacity=".4" stroke-width="1"/>
+          <circle cx="40" cy="96" r="4" fill="url(#cr)"/>
+          <circle cx="98" cy="122" r="3.5" fill="url(#cr)"/>
+          <circle cx="132" cy="128" r="3" fill="url(#cr)"/>
+          <circle cx="76" cy="80" r="2.5" fill="url(#cr)"/>
+          <circle cx="162" cy="130" r="4" fill="url(#cr)"/>
+        </g>
+        <!-- промені від молодого кратера -->
+        <g stroke="#fbfaf6" stroke-opacity=".18" stroke-width="1.4" stroke-linecap="round">
+          <path d="M118 150L92 186M118 150L150 182M118 150L104 112M118 150L160 140M118 150L78 160"/>
+        </g>
+        <circle cx="100" cy="100" r="100" fill="url(#mShade)"/>
+      </g>
+    </svg>
+  </div>
+  <svg class="hills" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 90 L60 60 L120 85 L190 40 L260 80 L330 55 L400 75 L400 200 L0 200Z" fill="#1a4450"/>
+    <path d="M0 140 L80 115 L150 135 L230 105 L300 130 L360 112 L400 122 L400 200 L0 200Z" fill="#235461"/>
+    <path d="M0 175 L100 160 L200 170 L300 156 L400 166 L400 200 L0 200Z" fill="#d7eaee"/>
+  </svg>
+
+  <div class="icons">
+    <button class="ic" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Документи</span></button>
+    <button class="ic" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4 4 3 3-2 4 3"/></svg><span>Фото</span></button>
+    <button class="ic" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/></svg><span>Нотатки</span></button>
+    <button class="ic" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg><span>Кошик</span></button>
+    <p class="sample">Робочий стіл — приклад для прототипу. Іконки клікаються крізь сніг.</p>
+  </div>
+
+  <div class="tray">
+    <button class="tb" id="hideBtn" type="button" aria-pressed="false" aria-label="Сховати сніг і ялинку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg></button>
+    <button class="tb" id="openBtn" type="button" aria-label="Відкрити налаштування" aria-controls="sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+  </div>
+</div>
+
+<style>
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#tree{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));z-index:6;touch-action:none;cursor:grab}
+#tree.right{right:calc(4px + env(safe-area-inset-right))}
+#tree.left{left:calc(4px + env(safe-area-inset-left))}
+#tree.grab{cursor:grabbing}
+.hint{position:fixed;z-index:7;max-width:200px;padding:9px 13px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:13px;font-weight:600;line-height:1.35;transition:opacity .4s}
+.hint.right{right:calc(16px + env(safe-area-inset-right))}
+.hint.left{left:calc(16px + env(safe-area-inset-left))}
+.hint.off{opacity:0;pointer-events:none}
+.off-all{display:none!important}
+</style>
+<canvas id="snow" aria-hidden="true"></canvas>
+<canvas id="tree" class="right" tabindex="0" role="img" aria-label="Low-poly ялинка. Потягніть або натисніть стрілки ліворуч і праворуч, щоб покрутити"></canvas>
+<div class="hint right off" id="hint">Потягніть ялинку, щоб покрутити</div>
+
+<style>
+.back{position:fixed;inset:0;background:rgba(3,12,15,.5);z-index:20;opacity:0;pointer-events:none;transition:opacity .25s}
+.back.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:88dvh;overflow-y:auto;z-index:21;background:var(--panel);border-radius:24px 24px 0 0;border-top:1px solid var(--line);padding:10px 20px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.sheet.on{transform:none}
+.grip{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sh-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sh-head h2{margin:0;font-size:24px;font-weight:800;line-height:1.1;letter-spacing:-.01em}
+.sh-head small{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-top:3px}
+.x{width:44px;height:44px;border-radius:50%;border:0;background:#123039;display:grid;place-items:center;cursor:pointer}
+.row{padding:16px 0 6px;border-bottom:1px solid var(--line)}
+.row:last-of-type{border-bottom:0}
+.lab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:700}
+.lab output{font-weight:600;color:var(--acc);font-size:15px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--acc);cursor:pointer}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:-6px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;padding:4px;border-radius:14px;background:#123039}
+.seg button{min-height:44px;border:0;border-radius:10px;background:transparent;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.seg button svg{width:18px;height:18px}
+.seg button[aria-pressed=true]{background:var(--ice);color:#0b2229}
+.sw-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px}
+.sw-row small{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.sw{position:relative;width:56px;height:34px;flex:none;border-radius:17px;border:0;background:#24434c;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:var(--ice);transition:transform .2s}
+.sw[aria-pressed=true]{background:var(--acc)}
+.sw[aria-pressed=true]::after{transform:translateX(22px)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:18px}
+.foot p{margin:0;font-size:13px;color:var(--mute);flex:1 1 200px}
+.reset{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:700;cursor:pointer}
+</style>
+<div class="back" id="back"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle" aria-hidden="true">
+  <div class="grip" aria-hidden="true"></div>
+  <div class="sh-head">
+    <div><h2 id="shTitle">Снігопад</h2><small>Налаштування · робоча назва</small></div>
+    <button class="x" id="closeBtn" type="button" aria-label="Закрити налаштування"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+
+  <div class="row">
+    <div class="lab"><label for="amount">Кількість снігу</label><output id="o-amount" for="amount"></output></div>
+    <input type="range" id="amount" min="0" max="100" step="1">
+    <div class="ends"><span>Менше</span><span>Більше</span></div>
+  </div>
+  <div class="row">
+    <div class="lab"><label for="speed">Швидкість падіння</label><output id="o-speed" for="speed"></output></div>
+    <input type="range" id="speed" min="0" max="100" step="1">
+    <div class="ends"><span>Повільніше</span><span>Швидше</span></div>
+  </div>
+  <div class="row">
+    <div class="lab"><label for="wind">Вітер</label><output id="o-wind" for="wind"></output></div>
+    <input type="range" id="wind" min="-100" max="100" step="1">
+    <div class="ends"><span>← Ліворуч</span><span>Праворуч →</span></div>
+  </div>
+  <div class="row">
+    <div class="lab"><label for="size">Розмір ялинки</label><output id="o-size" for="size"></output></div>
+    <input type="range" id="size" min="0" max="100" step="1">
+    <div class="ends"><span>Менша</span><span>Більша</span></div>
+  </div>
+  <div class="row sw-row">
+    <div class="lab" style="display:block"><span id="garLab">Гірлянда</span><small>Вогники тихо миготять</small></div>
+    <button class="sw" id="garBtn" type="button" aria-labelledby="garLab"></button>
+  </div>
+  <div class="row">
+    <div class="lab"><span id="cornerLab">Кут екрана</span></div>
+    <div class="seg" role="group" aria-labelledby="cornerLab">
+      <button type="button" data-c="left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="5" y="13" width="5" height="5" rx="1" fill="currentColor"/></svg>Лівий нижній</button>
+      <button type="button" data-c="right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><rect x="14" y="13" width="5" height="5" rx="1" fill="currentColor"/></svg>Правий нижній</button>
+    </div>
+  </div>
+
+  <div class="foot">
+    <p>Налаштування зберігаються на цьому пристрої.</p>
+    <button class="reset" id="resetBtn" type="button">Скинути</button>
+  </div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const KEY='snowfall-v1';
+const DEF={amount:45,speed:40,wind:15,size:45,corner:'right',garland:true,hidden:false,hinted:false};
+const st={...DEF};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- сніг ---------- */
+const sc=$('#snow'),sx=sc.getContext('2d');
+let W=0,H=0,dpr=1,flakes=[];
+const mk=top=>({x:Math.random()*W,y:top?-8:Math.random()*H,r:.8+Math.random()*2.4,ph:Math.random()*6.28,d:.55+Math.random()*.8});
+function syncCount(){
+  const n=Math.round((rm?.5:1)*(15+st.amount*3.6));
+  while(flakes.length<n)flakes.push(mk(false));
+  flakes.length=n;
+}
+function stepSnow(dt){
+  const sp=25+st.speed*1.5, wind=st.wind/100*110;
+  for(const f of flakes){
+    f.ph+=dt*1.4;
+    f.y+=sp*f.d*(.6+f.r/3.2)*dt;
+    f.x+=(wind*f.d+Math.sin(f.ph)*14)*dt;
+    if(f.y>H+6){f.y=-6;f.x=Math.random()*W}
+    if(f.x>W+6)f.x=-6; else if(f.x<-6)f.x=W+6;
+  }
+  sx.clearRect(0,0,W,H);
+  sx.fillStyle='rgba(255,255,255,.88)';
+  sx.beginPath();
+  for(const f of flakes){sx.moveTo(f.x+f.r,f.y);sx.arc(f.x,f.y,f.r,0,6.283)}
+  sx.fill();
+}
+
+/* ---------- ялинка (low-poly, 3D) ---------- */
+const tc=$('#tree'),tx=tc.getContext('2d');
+let S=200,ang=.6,vel=0,drag=null;
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const nrm=a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)};
+const faces=[];
+function add(tris,c,col,jit){
+  for(const t of tris){
+    let n=nrm(cross(sub(t[1],t[0]),sub(t[2],t[0])));
+    const m=[0,1,2].map(i=>(t[0][i]+t[1][i]+t[2][i])/3);
+    if(dot(n,sub(m,c))<0)n=n.map(x=>-x);
+    const k=1+(rnd()-.5)*jit;
+    faces.push({p:t,n,col:col.map(x=>Math.min(255,x*k))});
+  }
+}
+function ring(y,r,N,off,jy){const out=[];for(let i=0;i<N;i++){const a=off+i*6.2832/N;out.push([r*Math.cos(a),y+(rnd()-.5)*jy,r*Math.sin(a)])}return out}
+function cone(yb,ya,r,N,off,col){
+  const top=[0,ya,0],bc=[0,yb+.03,0],rg=ring(yb,r,N,off,.08),tris=[];
+  for(let i=0;i<N;i++){const a=rg[i],b=rg[(i+1)%N];tris.push([top,a,b],[bc,b,a])}
+  add(tris,[0,yb+(ya-yb)*.3,0],col,.22);
+}
+// стовбур
+{const N=6,lo=ring(0,.17,N,0,0),hi=ring(.42,.15,N,0,0),tris=[];
+ for(let i=0;i<N;i++){const j=(i+1)%N;tris.push([lo[i],lo[j],hi[j]],[lo[i],hi[j],hi[i]])}
+ add(tris,[0,.21,0],[122,84,64],.18)}
+cone(.34,1.3,.98,8,.2,[47,143,104]);
+cone(.86,1.78,.76,7,.7,[55,160,117]);
+cone(1.36,2.22,.52,6,.1,[70,178,128]);
+// зірка
+{const c=[0,2.36,0],s=.16,v=[[0,s*1.4,0],[0,-s*1.1,0],[s,0,0],[-s,0,0],[0,0,s],[0,0,-s]].map(p=>[p[0]+c[0],p[1]+c[1],p[2]+c[2]]);
+ add([[v[0],v[2],v[4]],[v[0],v[4],v[3]],[v[0],v[3],v[5]],[v[0],v[5],v[2]],[v[1],v[4],v[2]],[v[1],v[3],v[4]],[v[1],v[5],v[3]],[v[1],v[2],v[5]]],c,[255,122,89],.1)}
+
+// гірлянда: вогники по спіралі на кожному ярусі
+const lights=[],LCOL=[[255,122,89],[255,214,140],[255,246,226],[150,220,255]];
+[[.34,1.3,.98,9],[.86,1.78,.76,7],[1.36,2.22,.52,5]].forEach(([yb,ya,r,n],ti)=>{
+  for(let i=0;i<n;i++){
+    const h=.12+.7*(i/(n-1||1)),a=i*2.4+ti*1.3,rr=r*(1-h)+.03,y=yb+h*(ya-yb);
+    lights.push({p:[rr*Math.cos(a),y,rr*Math.sin(a)],n:nrm([Math.cos(a),.35,Math.sin(a)]),c:LCOL[(i+ti)%4],ph:rnd()*6.28,sp:.9+rnd()*.9});
+  }
+});
+let tnow=0;
+const TILT=.24,ct=Math.cos(TILT),stl=Math.sin(TILT),LIGHT=nrm([-.55,.7,.65]);
+function rot(p,ca,sa){const x=p[0]*ca+p[2]*sa,z=-p[0]*sa+p[2]*ca,y=p[1];return [x,y*ct-z*stl,y*stl+z*ct]}
+function drawTree(){
+  const ca=Math.cos(ang),sa=Math.sin(ang),k=S/2.75,f=7;
+  const proj=p=>{const q=f/(f-p[2]);return [S/2+p[0]*k*q,S*.49-(p[1]-1.12)*k*q]};
+  tx.setTransform(dpr,0,0,dpr,0,0);
+  tx.clearRect(0,0,S,S);
+  // тінь на снігу
+  const g=proj(rot([0,0,0],1,0));
+  tx.fillStyle='rgba(6,24,30,.28)';
+  tx.beginPath();tx.ellipse(g[0],g[1],k*1.05,k*.22,0,0,6.283);tx.fill();
+  const list=[];
+  for(const fc of faces){
+    const n=rot(fc.n,ca,sa);
+    if(n[2]<=0.001)continue;
+    const r=fc.p.map(p=>rot(p,ca,sa));
+    list.push({z:(r[0][2]+r[1][2]+r[2][2])/3,pts:r.map(proj),sh:.4+.6*Math.max(0,dot(n,LIGHT)),col:fc.col});
+  }
+  list.sort((a,b)=>a.z-b.z);
+  tx.lineJoin='round';tx.lineWidth=.7;
+  for(const t of list){
+    const c=`rgb(${t.col.map(v=>Math.round(v*t.sh)).join(',')})`;
+    tx.fillStyle=c;tx.strokeStyle=c;
+    tx.beginPath();tx.moveTo(...t.pts[0]);tx.lineTo(...t.pts[1]);tx.lineTo(...t.pts[2]);tx.closePath();
+    tx.fill();tx.stroke();
+  }
+  if(st.garland){
+    const lr=Math.max(1.6,S/95);
+    for(const L of lights){
+      if(rot(L.n,ca,sa)[2]<=.05)continue;
+      const [x,y]=proj(rot(L.p,ca,sa));
+      // плавне миготіння, без різких спалахів
+      const b=rm?1:.55+.45*Math.sin(tnow*L.sp+L.ph);
+      const [r,g,bl]=L.c;
+      tx.fillStyle=`rgba(${r},${g},${bl},${.22*b})`;
+      tx.beginPath();tx.arc(x,y,lr*3.2,0,6.283);tx.fill();
+      tx.fillStyle=`rgba(${r},${g},${bl},${.45+.55*b})`;
+      tx.beginPath();tx.arc(x,y,lr,0,6.283);tx.fill();
+    }
+  }
+}
+function sizeTree(){
+  const max=Math.min(W,H)*.72;
+  S=Math.round(Math.min(max,110+st.size*2.3));
+  tc.style.width=tc.style.height=S+'px';
+  tc.width=tc.height=Math.round(S*dpr);
+  tc.className=st.corner+(drag?' grab':'')+(st.hidden?' off-all':'');
+  hint.className='hint '+st.corner+(st.hinted||st.hidden?' off':'');
+  hint.style.bottom=`calc(${S+10}px + env(safe-area-inset-bottom))`;
+  drawTree();
+}
+const hint=$('#hint');
+function doneHint(){if(!st.hinted){st.hinted=true;save();hint.classList.add('off')}}
+
+tc.addEventListener('pointerdown',e=>{drag={x:e.clientX,t:performance.now()};vel=0;try{tc.setPointerCapture(e.pointerId)}catch(_){}tc.classList.add('grab');doneHint()});
+tc.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const now=performance.now(),da=(e.clientX-drag.x)*.012;
+  ang+=da;vel=da/Math.max(8,now-drag.t)*16;
+  drag.x=e.clientX;drag.t=now;drawTree();
+});
+const up=()=>{if(!drag)return;drag=null;tc.classList.remove('grab');if(Math.abs(vel)>.25)vel=Math.sign(vel)*.25};
+tc.addEventListener('pointerup',up);tc.addEventListener('pointercancel',up);
+tc.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'){vel=-.08;doneHint();e.preventDefault()}
+  else if(e.key==='ArrowRight'){vel=.08;doneHint();e.preventDefault()}
+});
+
+/* ---------- цикл ---------- */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!st.hidden)stepSnow(dt);
+  tnow=now/1000;
+  let redraw=false;
+  if(!drag&&Math.abs(vel)>.0006){ang+=vel;vel*=.94;redraw=true}
+  if(st.garland&&!st.hidden&&!rm)redraw=true;
+  if(redraw)drawTree();
+  requestAnimationFrame(loop);
+}
+function fit(){
+  dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  sc.width=Math.round(W*dpr);sc.height=Math.round(H*dpr);sx.setTransform(dpr,0,0,dpr,0,0);
+  for(const f of flakes){if(f.x>W)f.x=Math.random()*W;if(f.y>H)f.y=Math.random()*H}
+  sizeTree();
+}
+
+/* ---------- робочий стіл: кліки крізь сніг ---------- */
+document.querySelectorAll('.ic').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.ic').forEach(o=>o.classList.toggle('sel',o===b&&!o.classList.contains('sel')));
+}));
+
+/* ---------- налаштування ---------- */
+const words={
+  amount:v=>v<15?'Ледь-ледь':v<40?'Легкий':v<65?'Помірний':v<88?'Густий':'Хуртовина',
+  speed:v=>v<25?'Повільно':v<55?'Спокійно':v<80?'Швидко':'Дуже швидко',
+  wind:v=>Math.abs(v)<10?'Без вітру':(Math.abs(v)<55?'Легкий ':'Сильний ')+(v<0?'ліворуч':'праворуч'),
+  size:v=>v<25?'Маленька':v<55?'Середня':v<80?'Велика':'Дуже велика'
+};
+const KEYS=['amount','speed','wind','size'];
+function showVals(){
+  for(const k of KEYS){$('#'+k).value=st[k];$('#o-'+k).textContent=words[k](st[k])}
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===st.corner));
+  $('#garBtn').setAttribute('aria-pressed',st.garland);
+  const hb=$('#hideBtn');hb.setAttribute('aria-pressed',st.hidden);hb.setAttribute('aria-label',st.hidden?'Показати сніг і ялинку':'Сховати сніг і ялинку');
+  sc.classList.toggle('off-all',st.hidden);tc.classList.toggle('off-all',st.hidden);
+}
+for(const k of KEYS){
+  $('#'+k).addEventListener('input',e=>{
+    st[k]=+e.target.value;$('#o-'+k).textContent=words[k](st[k]);
+    if(k==='amount')syncCount();
+    if(k==='size')sizeTree();
+    save();
+  });
+}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{st.corner=b.dataset.c;save();showVals();sizeTree()}));
+$('#garBtn').addEventListener('click',()=>{st.garland=!st.garland;save();showVals();drawTree()});
+$('#hideBtn').addEventListener('click',()=>{st.hidden=!st.hidden;save();showVals();sizeTree();if(!st.hidden)last=performance.now()});
+$('#resetBtn').addEventListener('click',()=>{const h=st.hinted;Object.assign(st,DEF,{hinted:h});save();syncCount();showVals();sizeTree()});
+
+const sheet=$('#sheet'),back=$('#back');
+function openSheet(){sheet.classList.add('on');back.classList.add('on');sheet.setAttribute('aria-hidden','false');$('#closeBtn').focus()}
+function closeSheet(){sheet.classList.remove('on');back.classList.remove('on');sheet.setAttribute('aria-hidden','true');$('#openBtn').focus()}
+$('#openBtn').addEventListener('click',openSheet);
+$('#closeBtn').addEventListener('click',closeSheet);
+back.addEventListener('click',closeSheet);
+sheet.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+addEventListener('resize',fit);
+fit();syncCount();showVals();sizeTree();
+if(!st.hinted&&!st.hidden)setTimeout(()=>hint.classList.remove('off'),900);
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
