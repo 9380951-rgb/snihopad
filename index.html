@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Снігопад</title>
-<meta name="claude:search" content="Мобільний прототип живих шпалер для робочого столу: сніг падає поверх робочого столу, а в нижньому куті стоїть low-poly ялинка, яку можна крутити пальцем або мишкою. Панель налаштувань змінює кількість і швидкість снігу, вітер, розмір ялинки та кут екрана. Нічна холодна палітра з теплим кораловим акцентом.">
+<meta name="claude:search" content="Мобільний прототип живих шпалер для робочого столу: сніг падає поверх робочого столу, а в нижньому куті стоїть low-poly ялинка, яку можна крутити пальцем або мишкою. Панель налаштувань змінює кількість і швидкість снігу, вітер, розмір ялинки та кут екрана. На нічному небі поруч із Місяцем мерехтять Велика й Мала Ведмедиця блакитними та золотавими зірками. Нічна холодна палітра з теплим кораловим акцентом.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -25,6 +25,10 @@ button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid 
 .scene{position:fixed;inset:0;overflow:hidden}
 .moon{position:absolute;top:12%;left:58%;width:92px;height:92px;border-radius:50%;box-shadow:0 0 28px 6px rgba(220,236,240,.22),0 0 90px 30px rgba(220,236,240,.07)}
 .moon svg{display:block;width:100%;height:100%}
+.sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.sky .ln{fill:none;stroke:#a9c6cc;stroke-opacity:.2;stroke-width:1;stroke-linejoin:round;stroke-linecap:round}
+.sky .tw{transform-box:fill-box;transform-origin:center;animation:tw var(--d) ease-in-out var(--dl) infinite alternate}
+@keyframes tw{to{opacity:.62;transform:scale(.86)}}
 .hills{position:absolute;left:0;right:0;bottom:0;width:100%;height:34vh}
 .icons{position:absolute;top:calc(16px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));display:grid;grid-template-columns:repeat(2,84px);gap:6px}
 .ic{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border:0;border-radius:14px;background:transparent;cursor:pointer;min-height:44px}
@@ -38,6 +42,7 @@ button:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid 
 .tb[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#2a0f07}
 </style>
 <div class="scene">
+  <svg class="sky" id="sky" aria-hidden="true"></svg>
   <div class="moon" aria-hidden="true">
     <svg viewBox="0 0 200 200">
       <defs>
@@ -212,6 +217,48 @@ const st={...DEF};
 try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- сузір'я ----------
+   Справжнє взаємне розташування зірок (проєкція з небесних координат), яскравість — за зоряною величиною,
+   колір — за справжнім спектральним класом: блакитні гарячі (b) і золотаві теплі (g). Не білі, щоб не плутати зі сніжинками.
+   Мерехтіння плавне й ніколи не гасне повністю; при «зменшити рух» зірки світяться статично. */
+const SKY={
+  uma:{w:100,h:48.4,lines:[[0,1,2,3,0],[3,4,5,6]], // Велика Ведмедиця: Дубхе, Мерак, Фекда, Мегрец, Аліот, Міцар, Бенетнаш
+    stars:[[92.5,0,1.79,'g'],[100,20.6,2.37,'b'],[72.6,37.3,2.44,'b'],[59.3,24.9,3.31,'b'],[37.9,28.4,1.77,'b'],[20.4,29.8,2.27,'b'],[0,48.4,1.86,'b']]},
+  umi:{w:31.7,h:100,lines:[[0,1,2,3,4,5,6,3]], // Мала Ведмедиця: Полярна, Їлдун, ε, ζ, Кохаб, Феркад, η
+    stars:[[9.5,0,1.98,'g'],[2.4,19.9,4.35,'b'],[0,44.7,4.21,'g'],[11.9,68.5,4.29,'b'],[31.7,85.4,2.08,'g'],[22.5,100,3.05,'b'],[1.2,78.9,4.95,'g']]}
+};
+const SKYC={b:['#96dcff','#e4f6ff'],g:['#ffd68c','#fff1d2']};
+const skyEl=$('#sky');
+function drawSky(){
+  const vw=innerWidth,vh=innerHeight,pad=8;
+  const m=$('.moon').getBoundingClientRect(),ic=$('.icons').getBoundingClientRect(),tr=$('.tray').getBoundingClientRect();
+  const gap=Math.max(16,m.width*.25),k=vw<600?1:1.25;
+  const hit=(a,b)=>a.l<b.right+12&&a.l+a.w>b.left-12&&a.t<b.bottom+12&&a.t+a.h>b.top-12;
+  // Велика Ведмедиця — ліворуч від Місяця; якщо там іконки — трохи нижче
+  const bw=Math.min(260,Math.max(130,vw*.2)),bh=bw*SKY.uma.h/SKY.uma.w;
+  const A={w:bw,h:bh,l:Math.max(pad,m.left-gap-bw),t:m.top+m.height/2-bh/2-m.height*.15};
+  if(hit(A,ic))A.t=ic.bottom+18;
+  // Мала Ведмедиця — праворуч від Місяця, не залазячи під кнопки
+  const uh=Math.min(190,Math.max(110,vh*.16)),uw=uh*SKY.umi.w/SKY.umi.h;
+  const B={w:uw,h:uh,l:Math.min(m.right+gap,vw-pad-uw-6),t:m.top+m.height/2-uh/2};
+  if(hit(B,tr))B.t=tr.bottom+14;
+  let g='<defs>'+Object.entries(SKYC).map(([n,c])=>`<radialGradient id="sg-${n}"><stop offset="0" stop-color="${c[0]}" stop-opacity=".55"/><stop offset=".35" stop-color="${c[0]}" stop-opacity=".16"/><stop offset="1" stop-color="${c[0]}" stop-opacity="0"/></radialGradient>`).join('')+'</defs>';
+  let i=0;
+  for(const [c,R] of [[SKY.uma,A],[SKY.umi,B]]){
+    const P=c.stars.map(s=>[R.l+s[0]/c.w*R.w,R.t+s[1]/c.h*R.h]);
+    g+=c.lines.map(L=>`<path class="ln" d="M${L.map(j=>P[j][0].toFixed(1)+' '+P[j][1].toFixed(1)).join('L')}"/>`).join('');
+    c.stars.forEach((s,j)=>{
+      const r=Math.max(1.2,2.7-.42*(s[2]-1.8))*k,L=r*2.8,q=r*.32,col=SKYC[s[3]];
+      g+=`<g transform="translate(${P[j][0].toFixed(1)} ${P[j][1].toFixed(1)})"><g class="tw" style="--d:${(2.6+((i*7)%5)*.6).toFixed(1)}s;--dl:-${((i*13)%9*.4).toFixed(1)}s">`+
+        `<circle r="${(r*4.5).toFixed(1)}" fill="url(#sg-${s[3]})"/>`+
+        `<path d="M0 ${-L}Q${q} ${-q} ${L} 0Q${q} ${q} 0 ${L}Q${-q} ${q} ${-L} 0Q${-q} ${-q} 0 ${-L}Z" fill="${col[0]}"/>`+
+        `<circle r="${(r*.6).toFixed(2)}" fill="${col[1]}"/></g></g>`;
+      i++;
+    });
+  }
+  skyEl.innerHTML=g;
+}
 
 /* ---------- сніг ---------- */
 const sc=$('#snow'),sx=sc.getContext('2d');
@@ -410,8 +457,9 @@ $('#closeBtn').addEventListener('click',closeSheet);
 back.addEventListener('click',closeSheet);
 sheet.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
-addEventListener('resize',fit);
-fit();syncCount();showVals();sizeTree();
+addEventListener('resize',()=>{fit();drawSky()});
+addEventListener('load',drawSky);
+fit();drawSky();syncCount();showVals();sizeTree();
 if(!st.hinted&&!st.hidden)setTimeout(()=>hint.classList.remove('off'),900);
 requestAnimationFrame(loop);
 }
